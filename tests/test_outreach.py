@@ -67,3 +67,19 @@ def test_provider_failure_persists(db):
     row=db.scalar(select(Outreach))
     assert (row.status,row.detail)==("failed","Simulated provider error")
     assert execute_campaign(db,"unfunded",DAY,"failed").duplicates==1
+
+def test_concurrent_runs_respect_unique_occurrence(db,factory):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    add_account(db,add_member(db))
+    db.commit()
+    barrier=Barrier(2)
+    def run():
+        with factory() as session:
+            barrier.wait(timeout=10)
+            result=execute_campaign(session,"unfunded",DAY,"concurrent")
+            return result.completed,result.duplicates
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results=list(pool.map(lambda _:run(),range(2)))
+    assert sorted(results)==[(0,1),(1,0)]
+    assert db.scalar(select(func.count(Outreach.id)))==1

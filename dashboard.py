@@ -9,7 +9,7 @@ API=os.getenv("API_URL","http://127.0.0.1:8000").rstrip("/")
 st.set_page_config(page_title="LedgerSignal | Operations",layout="wide")
 st.markdown("""
 <style>
-.block-container {padding-top: 2rem; max-width: 1450px;}
+.block-container {padding-top: 3.8rem; max-width: 1450px;}
 [data-testid="stMetric"] {border:1px solid #d8e0e6; border-radius:8px; padding:12px 16px;}
 [data-testid="stSidebar"] {border-right:1px solid #d8e0e6;}
 </style>
@@ -36,7 +36,6 @@ except requests.RequestException as exc:
     st.stop()
 
 names={c["key"]:c["name"] for c in campaigns}
-st.markdown("**LEDGERSIGNAL / OPERATIONS**")
 st.title(page)
 st.caption(f"Snapshot: {as_of:%B %d, %Y}  ·  All records and communications are fictional.")
 if page=="Overview":
@@ -46,16 +45,16 @@ if page=="Overview":
         col.metric(label,f"{value:,}")
     st.subheader("Campaign opportunities")
     df=pd.DataFrame(campaigns).rename(columns={"name":"Campaign","eligible":"Eligible members","description":"Eligibility criteria"})
-    st.dataframe(df[["Campaign","Eligible members","Eligibility criteria"]],hide_index=True,use_container_width=True)
-    left,right=st.columns([2,1])
-    with left:
-        st.subheader("Outreach status by campaign")
-        chart=pd.DataFrame.from_dict(stats["by_campaign"],orient="index").rename(index=names)
-        st.bar_chart(chart,horizontal=True,stack=True)
-    with right:
-        st.subheader("Delivery ledger")
-        for status,count in stats["by_status"].items():
-            st.metric(status.title(),f"{count:,}")
+    st.dataframe(df[["Campaign","Eligible members","Eligibility criteria"]],hide_index=True,width="stretch")
+    st.subheader("Delivery ledger")
+    for col,(status,count) in zip(st.columns(4),stats["by_status"].items()):
+        col.metric(status.title(),f"{count:,}")
+    st.subheader("Outreach by campaign")
+    breakdown=pd.DataFrame.from_dict(stats["by_campaign"],orient="index").rename(index=names)
+    breakdown.index.name="Campaign"
+    breakdown["Total"]=breakdown.sum(axis=1)
+    breakdown=breakdown.reset_index().rename(columns=str.title)
+    st.dataframe(breakdown,hide_index=True,width="stretch")
 
 elif page=="Campaign workspace":
     key=st.selectbox("Campaign",list(names),format_func=names.get)
@@ -78,7 +77,7 @@ elif page=="Campaign workspace":
     if candidates:
         data=pd.DataFrame([{"Member ID":c["member_id"],"Member":c["member_name"],
                             "Qualification":" | ".join(c["reasons"]),"Channel":c["channel"],"Suppression":c["suppression"]} for c in candidates])
-        st.dataframe(data,hide_index=True,use_container_width=True)
+        st.dataframe(data,hide_index=True,width="stretch",height=285)
         selected=st.selectbox("Preview member",candidates,format_func=lambda c:f"#{c['member_id']} · {c['member_name']}")
         st.subheader("Communication preview")
         st.text(selected["message"] or selected["suppression"])
@@ -102,7 +101,7 @@ elif page in ("Outreach ledger","Call queue"):
     rows=api("/outreach",params=params)
     st.caption(f"{len(rows)} most recent matching records (up to 1,000)")
     if rows:
-        st.dataframe(pd.DataFrame(rows)[["id","member_id","campaign","occurrence","channel","status","reason","detail"]],hide_index=True,use_container_width=True)
+        st.dataframe(pd.DataFrame(rows)[["id","member_id","campaign","occurrence","channel","status","reason","detail"]],hide_index=True,width="stretch",height=285)
         row=st.selectbox("Inspect record",rows,format_func=lambda r:f"#{r['id']} · member {r['member_id']} · {r['status']}")
         st.text(row["message"] or row["detail"])
         if page=="Call queue":
@@ -117,7 +116,7 @@ elif page in ("Outreach ledger","Call queue"):
 
 elif page=="Members & accounts":
     members=api("/members",params={"limit":1000})
-    st.dataframe(pd.DataFrame(members),hide_index=True,use_container_width=True)
+    st.dataframe(pd.DataFrame(members),hide_index=True,width="stretch")
     if members:
         member=st.selectbox("Inspect member",members,format_func=lambda m:f"#{m['id']} · {m['first_name']} {m['last_name']}")
         accounts=api("/accounts",params={"member_id":member["id"]})
@@ -125,10 +124,10 @@ elif page=="Members & accounts":
         if accounts:
             df=pd.DataFrame(accounts)
             df["balance_usd"]=df.pop("balance_cents")/100
-            st.dataframe(df,hide_index=True,use_container_width=True)
+            st.dataframe(df,hide_index=True,width="stretch")
         else: st.info("No linked accounts.")
 else:
     rows=api("/runs",params={"limit":1000})
     st.caption("Immutable execution-time counts; later call completion appears in the outreach ledger.")
-    if rows: st.dataframe(pd.DataFrame(rows),hide_index=True,use_container_width=True)
+    if rows: st.dataframe(pd.DataFrame(rows),hide_index=True,width="stretch")
     else: st.info("No runs recorded.")
