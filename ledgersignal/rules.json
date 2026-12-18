@@ -1,0 +1,7 @@
+{
+  "closure_after_days": 30,
+  "closure_warning_days": 7,
+  "high_yield_min_debits": 12,
+  "high_yield_requires_direct_deposit": true,
+  "dormant_after_days": 180
+}
