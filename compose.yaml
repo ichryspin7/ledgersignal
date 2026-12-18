@@ -1,0 +1,41 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ledgersignal
+      POSTGRES_USER: ledgerdemo
+      POSTGRES_PASSWORD: demo-only-local
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ledgerdemo -d ledgersignal"]
+      interval: 3s
+      timeout: 5s
+      retries: 15
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://ledgerdemo:demo-only-local@db:5432/ledgersignal
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["sh", "-c", "python -m ledgersignal.seed && uvicorn ledgersignal.api:app --host 0.0.0.0 --port 8000"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  dashboard:
+    build: .
+    environment:
+      API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    command: ["streamlit", "run", "dashboard.py", "--server.headless=true", "--server.address=0.0.0.0"]
+    ports:
+      - "127.0.0.1:8501:8501"
+volumes:
+  postgres_data:

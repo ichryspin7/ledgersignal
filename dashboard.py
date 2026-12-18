@@ -98,8 +98,8 @@ elif page in ("Outreach ledger","Call queue"):
     params={"limit":1000}
     if status!="All": params["status"]=status
     if key!="All": params["campaign"]=key
+    if page=="Call queue": params["channel"]="call"
     rows=api("/outreach",params=params)
-    if page=="Call queue": rows=[r for r in rows if r["channel"]=="call"]
     st.caption(f"{len(rows)} most recent matching records (up to 1,000)")
     if rows:
         st.dataframe(pd.DataFrame(rows)[["id","member_id","campaign","occurrence","channel","status","reason","detail"]],hide_index=True,use_container_width=True)

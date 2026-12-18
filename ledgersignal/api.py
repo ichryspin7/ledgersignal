@@ -1,5 +1,6 @@
 """FastAPI HTTP boundary. All mutation is delegated to domain services."""
 from datetime import date
+import logging
 from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Query
 from sqlalchemy import func, select
@@ -10,6 +11,8 @@ from .models import Member, Account, Outreach, CampaignRun
 from .outreach import complete_call, execute_campaign, plan_for
 from .schemas import (MemberResponse, AccountResponse, CampaignResponse, EligibleResponse,
     ExecutionRequest, RunResponse, OutreachResponse, CallOutcome, Statistics, Channel, Status)
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s %(message)s')
 
 def create_app(session_factory=SessionLocal):
     app=FastAPI(title="LedgerSignal API",version="0.1.0",
@@ -77,7 +80,7 @@ def create_app(session_factory=SessionLocal):
                                 request.occurrence or request.as_of.isoformat(),request.channel)
 
     @app.get("/outreach",response_model=list[OutreachResponse])
-    def outreach(db: DB,campaign: str | None=None,status: Status | None=None,
+    def outreach(db: DB,campaign: str | None=None,status: Status | None=None,channel: str | None=None,
                  limit: Limit=100,offset: Offset=0):
         query=select(Outreach)
         if campaign:
@@ -85,6 +88,10 @@ def create_app(session_factory=SessionLocal):
             query=query.where(Outreach.campaign==campaign)
         if status:
             query=query.where(Outreach.status==status)
+        if channel:
+            if channel not in {"email","sms","call","none"}:
+                raise HTTPException(422,"Invalid channel")
+            query=query.where(Outreach.channel==channel)
         return list(db.scalars(query.order_by(Outreach.id.desc()).offset(offset).limit(limit)))
 
     @app.post("/outreach/{outreach_id}/complete-call",response_model=OutreachResponse)
